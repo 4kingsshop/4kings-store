@@ -4,7 +4,7 @@ const db = configured ? window.supabase.createClient(CONFIG.url, CONFIG.anonKey)
 const $ = (id) => document.getElementById(id);
 const money = n => new Intl.NumberFormat("es-MX",{style:"currency",currency:"MXN",maximumFractionDigits:0}).format(n);
 const products = {
-  hoodie:{id:"hoodie",name:"Hunger for Glory Hoodie",color:"Beige",price:280,sizes:["CH","M","G"],image:"assets/hunger-for-glory-hoodie.png"}
+  hoodie:{id:"hoodie",name:"Hunger for Glory Hoodie",color:"Gris",price:280,sizes:["CH","M","G"],image:"assets/hunger-for-glory-hoodie.png"}
 };
 let cart = [];
 let demoMode = false;
