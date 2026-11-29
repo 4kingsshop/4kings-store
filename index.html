@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111111">
+  <meta name="description" content="4KINGS — Urban streetwear. Descubre la colección y realiza tu pedido.">
+  <title>4KINGS — Urban Streetwear</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+</head>
+<body>
+  <div class="topline">4KINGS — URBAN STREETWEAR <span>NEW DROP / BOX VOL. 1</span></div>
+  <header class="site-header">
+    <a class="brand" href="#" aria-label="4KINGS inicio">4<span>K</span>INGS<span class="brand-mark">®</span></a>
+    <nav>
+      <a href="#coleccion">COLECCIÓN</a>
+      <a href="#nosotros">NOSOTROS</a>
+      <a href="#pedido">PEDIDOS</a>
+    </nav>
+    <button class="cart-button" id="openCart">BOLSA <span id="cartCount">0</span></button>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="red-line"></span> DROP 01 / BOX VOL. 1</p>
+        <h1>BUILT<br>FOR <em>MORE.</em></h1>
+        <p class="hero-desc">No se trata de seguir el camino. Se trata de construir el propio. Prendas urbanas para quienes tienen algo que demostrar.</p>
+        <a class="button button-red" href="#coleccion">DESCUBRIR DROP <span>↗</span></a>
+        <div class="hero-foot"><span>DESIGNED TO STAND OUT</span><span>4K / 001</span></div>
+      </div>
+      <div class="hero-image-wrap">
+        <div class="hero-stamp">4K<br><small>EST. 2025</small></div>
+        <img src="assets/hunger-for-glory-hoodie.png" alt="Hoodie beige Hunger for Glory de 4KINGS">
+        <div class="image-caption">HUNGER FOR GLORY — BOX VOL. 1</div>
+      </div>
+      <div class="hero-side">OWN YOUR LEGACY — 4KINGS — OWN YOUR LEGACY —</div>
+    </section>
+
+    <section class="ticker" aria-label="Lema de marca"><div>NO SHORTCUTS ✳ NO LIMITS ✳ 4KINGS ✳ NO SHORTCUTS ✳ NO LIMITS ✳ 4KINGS ✳</div></section>
+
+    <section class="collection section" id="coleccion">
+      <div class="section-heading">
+        <div><p class="eyebrow">SELECCIÓN 4KINGS / 001</p><h2>THE <em>DROP.</em></h2></div>
+        <p class="section-note">PIEZAS SELECCIONADAS.<br>IDENTIDAD SIN COMPROMISOS.</p>
+      </div>
+      <div class="products-grid">
+        <article class="product-card">
+          <button class="product-image" data-product="hoodie" aria-label="Ver Hunger for Glory Hoodie">
+            <span class="product-tag">DROP 01</span>
+            <img src="assets/hunger-for-glory-hoodie.png" alt="Hoodie Hunger for Glory, vista trasera">
+            <span class="quick-view">AÑADIR A LA BOLSA +</span>
+          </button>
+          <div class="product-info">
+            <div><h3>HUNGER FOR GLORY</h3><p>HOODIE / BEIGE</p></div>
+            <strong>$280 MXN</strong>
+          </div>
+          <button class="text-add" data-product="hoodie">SELECCIONAR TALLA <span>↗</span></button>
+        </article>
+        <article class="product-card product-coming">
+          <div class="coming-image"><span>4K</span><small>COMING NEXT</small></div>
+          <div class="product-info">
+            <div><h3>4KINGS ESSENTIAL</h3><p>PLAYERA / STREETWEAR</p></div>
+            <strong>DESDE $160</strong>
+          </div>
+          <p class="coming-note">PRÓXIMAMENTE — NUEVOS DISEÑOS EN CAMINO.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="manifesto" id="nosotros">
+      <div class="manifesto-number">4K / 01</div>
+      <p class="eyebrow">MORE THAN CLOTHING</p>
+      <h2>NO ES SOLO<br>LO QUE <em>VISTES.</em></h2>
+      <p>Es la actitud con la que avanzas. 4KINGS nace de la ambición, la constancia y las ganas de crear algo propio.</p>
+      <span class="manifesto-sign">4KINGS®</span>
+    </section>
+
+    <section class="order-info section" id="pedido">
+      <div><p class="eyebrow">TU SIGUIENTE PASO</p><h2>MAKE IT<br><em>YOURS.</em></h2></div>
+      <div class="order-copy">
+        <p>Elige tu prenda, selecciona tu talla y envía tu pedido. Revisaremos tus datos y nos pondremos en contacto para confirmar disponibilidad y entrega.</p>
+        <button class="button button-light" id="orderNow">ARMAR MI PEDIDO <span>↗</span></button>
+        <small>El envío del formulario no representa un cobro ni confirma automáticamente la compra.</small>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <a class="brand footer-brand" href="#">4<span>K</span>INGS<span class="brand-mark">®</span></a>
+    <p>URBAN STREETWEAR · MEXICO</p>
+    <span>© 2026 4KINGS. ALL RIGHTS RESERVED.</span>
+  </footer>
+
+  <div class="drawer-backdrop" id="backdrop"></div>
+  <aside class="drawer" id="cartDrawer" aria-label="Tu bolsa">
+    <div class="drawer-head"><div><p class="eyebrow">4KINGS / CHECKOUT</p><h2>TU BOLSA</h2></div><button class="close-button" id="closeCart" aria-label="Cerrar">×</button></div>
+    <div id="cartItems" class="cart-items"><p class="empty-cart">Tu bolsa está vacía.</p></div>
+    <div class="cart-total"><span>TOTAL</span><strong id="cartTotal">$0 MXN</strong></div>
+    <button class="button button-red full" id="checkoutButton">CONTINUAR CON MIS DATOS <span>↗</span></button>
+  </aside>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <section class="order-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head"><div><p class="eyebrow">4KINGS / ORDER FORM</p><h2 id="modalTitle">FINALIZA TU <em>PEDIDO.</em></h2></div><button class="close-button" id="closeModal" aria-label="Cerrar">×</button></div>
+      <div id="orderSummary" class="order-summary"></div>
+      <form id="orderForm">
+        <div class="form-grid">
+          <label>Nombre completo<input name="name" required maxlength="90" placeholder="Tu nombre"></label>
+          <label>Teléfono / WhatsApp<input name="phone" required inputmode="tel" maxlength="20" placeholder="10 dígitos"></label>
+          <label class="wide">Correo electrónico (opcional)<input name="email" type="email" maxlength="120" placeholder="correo@ejemplo.com"></label>
+          <label>Ciudad / Municipio<input name="city" required maxlength="80" placeholder="Ej. Moroleón"></label>
+          <label>Estado<input name="state" required maxlength="60" placeholder="Ej. Guanajuato"></label>
+          <label class="wide">Dirección o punto de entrega<input name="address" required maxlength="180" placeholder="Calle, colonia o punto de entrega"></label>
+          <label class="wide">Indicaciones adicionales<textarea name="notes" rows="3" maxlength="500" placeholder="Referencias, dudas o comentarios (opcional)"></textarea></label>
+        </div>
+        <label class="consent"><input type="checkbox" required> Confirmo que mis datos son correctos y acepto que 4KINGS me contacte para confirmar el pedido.</label>
+        <button class="button button-red full" type="submit" id="submitOrder">ENVIAR PEDIDO <span>↗</span></button>
+        <p class="form-disclaimer">No se realiza ningún pago en esta página. El equipo de 4KINGS confirmará disponibilidad, total y entrega contigo.</p>
+        <p class="form-message" id="formMessage" role="status"></p>
+      </form>
+    </section>
+  </div>
+
+  <section class="admin-screen" id="adminScreen" hidden>
+    <div class="admin-top"><a class="brand" href="#">4<span>K</span>INGS<span class="brand-mark">®</span></a><span>PANEL DE ADMINISTRACIÓN</span><a href="#" id="backToStore">← VOLVER A LA TIENDA</a></div>
+    <div class="admin-content">
+      <div class="admin-title"><div><p class="eyebrow">4KINGS / PRIVATE AREA</p><h1>CONTROL DE <em>PEDIDOS.</em></h1></div><button class="button button-outline" id="refreshOrders">ACTUALIZAR ↻</button></div>
+      <div class="admin-login" id="adminLogin">
+        <h2>ACCESO ADMINISTRADOR</h2>
+        <p>Inicia sesión con el correo y contraseña creados en Supabase Auth.</p>
+        <form id="loginForm"><label>Correo<input type="email" name="email" required placeholder="admin@tumarca.com"></label><label>Contraseña<input type="password" name="password" required placeholder="Contraseña"></label><button class="button button-red full">INICIAR SESIÓN</button></form>
+        <p id="loginMessage" class="form-message"></p>
+        <button class="text-add demo-admin" id="demoAdmin">ABRIR DEMO LOCAL (SOLO PRUEBAS)</button>
+      </div>
+      <div id="adminDashboard" hidden>
+        <div class="admin-toolbar"><div><span id="orderCount">0 PEDIDOS</span><span class="connection-label" id="connectionLabel">—</span></div><button class="text-add" id="logoutButton">CERRAR SESIÓN</button></div>
+        <div class="orders-table-wrap"><table><thead><tr><th>FOLIO / FECHA</th><th>CLIENTE</th><th>PRODUCTOS</th><th>TOTAL</th><th>ESTADO</th></tr></thead><tbody id="ordersTable"><tr><td colspan="5">Aún no hay pedidos.</td></tr></tbody></table></div>
+        <p class="admin-hint">Los datos de los clientes son privados. No compartas el acceso a este panel.</p>
+      </div>
+    </div>
+  </section>
+  <script src="app.js"></script>
+</body>
+</html>
