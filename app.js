@@ -1,4 +1,4 @@
-const CONFIG = window.SUPABASE_CONFIG || {};
+bconst CONFIG = window.SUPABASE_CONFIG || {};
 const configured = !!(CONFIG.url && CONFIG.anonKey && window.supabase);
 const db = configured ? window.supabase.createClient(CONFIG.url, CONFIG.anonKey) : null;
 const $ = (id) => document.getElementById(id);
