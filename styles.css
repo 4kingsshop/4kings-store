@@ -12,7 +12,12 @@ a{color:inherit;text-decoration:none}
 .site-header{height:82px;padding:0 5.5%;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #2a2927}
 
 .brand{display:flex;align-items:center}
-.brand img{width:110px;height:55px;object-fit:contain;display:block}
+.brand img{
+  width:145px;
+  height:65px;
+  object-fit:contain;
+  display:block;
+}
 
 .site-header nav{display:flex;gap:34px}
 .site-header nav a,.cart-button{font-size:10px;letter-spacing:1.5px;font-weight:700}
@@ -140,7 +145,10 @@ td{color:#e2dcd2;line-height:1.7}
 @media(max-width:760px){
   .topline{font-size:7px;padding:0 4%}
   .site-header{height:70px;padding:0 5%}
-  .brand img{width:90px;height:45px}
+  .brand img{
+  width:115px;
+  height:55px;
+}
   .site-header nav{gap:12px}
   .site-header nav a{font-size:8px}
   .cart-button{font-size:8px;padding:9px}
