@@ -837,12 +837,26 @@ async function submitOrder(event) {
 ========================================= */
 
 function openAdmin() {
-  $("#adminScreen").hidden = false;
+  const adminScreen = $("#adminScreen");
+
+  if (!adminScreen) return;
+
+  adminScreen.hidden = false;
+  adminScreen.style.display = "block";
+
   document.body.classList.add("no-scroll");
+
+  showAdminLogin();
 }
 
 function closeAdmin() {
-  $("#adminScreen").hidden = true;
+  const adminScreen = $("#adminScreen");
+
+  if (!adminScreen) return;
+
+  adminScreen.hidden = true;
+  adminScreen.style.display = "none";
+
   document.body.classList.remove("no-scroll");
 }
 
@@ -1139,16 +1153,24 @@ orderForm.addEventListener("submit", submitOrder);
    17. EVENTOS DEL ADMINISTRADOR
 ========================================= */
 
-// Abrir administrador mediante #admin
-if (window.location.hash === "#admin") {
-  openAdmin();
+// Detectar el acceso mediante #admin
+function checkAdminHash() {
+  if (window.location.hash === "#admin") {
+    openAdmin();
+  } else {
+    closeAdmin();
+  }
 }
+
+// Revisar al cargar la página
+checkAdminHash();
+
+// Detectar cambios en la dirección
+window.addEventListener("hashchange", checkAdminHash);
 
 // Regresar a la tienda
 $("#backToStore").addEventListener("click", event => {
   event.preventDefault();
-
-  closeAdmin();
 
   window.location.hash = "";
 });
