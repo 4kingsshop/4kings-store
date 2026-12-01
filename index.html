@@ -661,13 +661,14 @@
           </label>
 
           <label class="wide">
-            Dirección o punto de entrega
-            <input
+            Dirección completa
+            <textarea
               name="address"
               required
-              maxlength="180"
-              placeholder="Calle, colonia o punto de entrega"
-            >
+              rows="4"
+              maxlength="350"
+              placeholder="Calle y número:&#10;Colonia:&#10;Código postal:&#10;Referencias de ubicación:"
+            ></textarea>
           </label>
 
           <label class="wide">
@@ -683,9 +684,7 @@
         </div>
 
         <div id="deliveryHint" class="delivery-hint">
-          Indica tu ciudad para calcular el tipo de entrega.
-          Moroleón y Uriangato: $15 MXN.
-          Otras ubicaciones: costo de envío pendiente de cotizar.
+          Selecciona tu zona de entrega para calcular el costo correspondiente.
         </div>
 
         <label class="consent">
