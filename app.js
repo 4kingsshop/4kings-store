@@ -1,124 +1,994 @@
-const CONFIG = window.SUPABASE_CONFIG || {};
-const configured = !!(CONFIG.url && CONFIG.anonKey && window.supabase);
-const db = configured ? window.supabase.createClient(CONFIG.url, CONFIG.anonKey) : null;
-const $ = (id) => document.getElementById(id);
-const money = n => new Intl.NumberFormat("es-MX",{style:"currency",currency:"MXN",maximumFractionDigits:0}).format(n);
+
+/* =========================================
+   4KINGS — APP.JS
+========================================= */
+
+/*
+  CONFIGURACIÓN:
+  La conexión de Supabase se toma de supabase-config.js.
+  Si no existe, la tienda funcionará en modo local de demostración.
+*/
+
+const supabaseClient =
+  window.supabaseClient ||
+  window.supabase?.createClient?.(
+    window.SUPABASE_URL || "",
+    window.SUPABASE_ANON_KEY || ""
+  );
+
+const money = value =>
+  new Intl.NumberFormat("es-MX", {
+    style: "currency",
+    currency: "MXN",
+    maximumFractionDigits: 0
+  }).format(value);
+
+
+/* =========================================
+   PRODUCTOS
+========================================= */
+
 const products = {
-  hoodie:{id:"hoodie",name:"Hunger for Glory Hoodie",color:"GRIS",price:280,sizes:["CH","M","G"],image:"assets/hunger-for-glory-hoodie.png"}
+  hoodie: {
+    id: "hoodie",
+    name: "Hunger for Glory Hoodie",
+    color: "GRIS",
+    type: "sudadera",
+    image: "assets/assets/hunger-for-glory-hoodie.png"
+  },
+
+  "cadillac-11": {
+    id: "cadillac-11",
+    name: "Cadillac 11",
+    color: "BLANCA",
+    type: "playera",
+    image: "F1/Playerablanca-Cadillac11f1.png"
+  },
+
+  "cadillac-team": {
+    id: "cadillac-team",
+    name: "Cadillac Team",
+    color: "BLANCA",
+    type: "playera",
+    image: "F1/Playerablanca-CadillacTeamf1.png"
+  },
+
+  "max-3": {
+    id: "max-3",
+    name: "Max 3",
+    color: "BLANCA",
+    type: "playera",
+    image: "F1/Playerablanca-Max3f1.png"
+  },
+
+  "simply-lovely": {
+    id: "simply-lovely",
+    name: "Simply Lovely",
+    color: "BLANCA",
+    type: "playera",
+    image: "F1/Playerablanca-SimplyLovelyf1.png"
+  },
+
+  "checo-cadillac": {
+    id: "checo-cadillac",
+    name: "Checo Cadillac",
+    color: "NEGRA",
+    type: "playera",
+    image: "F1/Playeranegra-ChecoCadillacf1.png"
+  },
+
+  ferrari: {
+    id: "ferrari",
+    name: "Ferrari",
+    color: "NEGRA",
+    type: "playera",
+    image: "F1/Playeranegra-Ferrarif1.png"
+  },
+
+  "leclerc-ferrari": {
+    id: "leclerc-ferrari",
+    name: "Leclerc Ferrari",
+    color: "NEGRA",
+    type: "playera",
+    image: "F1/Playeranegra-LeclercFerrari-f1.png"
+  },
+
+  mclaren: {
+    id: "mclaren",
+    name: "McLaren",
+    color: "NEGRA",
+    type: "playera",
+    image: "F1/Playeranegra-Mclarenf1.png"
+  },
+
+  mercedes: {
+    id: "mercedes",
+    name: "Mercedes",
+    color: "NEGRA",
+    type: "playera",
+    image: "F1/Playeranegra-Mercedesf1.png"
+  },
+
+  "red-bull-racing": {
+    id: "red-bull-racing",
+    name: "Red Bull Racing",
+    color: "NEGRA",
+    type: "playera",
+    image: "F1/Playeranegra-RedBullRacingf1.png"
+  }
 };
+
+
+/* =========================================
+   PRECIOS
+========================================= */
+
+function getPrice(product, size, deliveryType) {
+  if (product.type === "sudadera") {
+    return deliveryType === "local" ? 300 : 320;
+  }
+
+  if (size === "XL" || size === "XXL") {
+    return 220;
+  }
+
+  return deliveryType === "local" ? 190 : 199;
+}
+
+function getDelivery(city) {
+  const normalized = city
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  if (
+    normalized === "moroleon" ||
+    normalized === "uriangato"
+  ) {
+    return {
+      type: "local",
+      cost: 15,
+      label: "Entrega local"
+    };
+  }
+
+  return {
+    type: "outside",
+    cost: null,
+    label: "Envío por cotizar"
+  };
+}
+
+
+/* =========================================
+   ESTADO
+========================================= */
+
 let cart = [];
+let selectedProduct = null;
+let selectedSize = "M";
+let currentDelivery = {
+  type: "outside",
+  cost: null
+};
+
 let demoMode = false;
 let currentOrders = [];
 
-function showCart(){ $("cartDrawer").classList.add("open"); $("backdrop").classList.add("show"); }
-function hideCart(){ $("cartDrawer").classList.remove("open"); $("backdrop").classList.remove("show"); }
-function addProduct(id){
-  const p=products[id]; if(!p)return;
-  const found=cart.find(x=>x.id===id);
-  if(found) found.qty++; else cart.push({...p,size:"M",qty:1});
-  renderCart(); showCart();
-}
-function renderCart(){
-  const count=cart.reduce((s,x)=>s+x.qty,0);
-  $("cartCount").textContent=count;
-  $("cartTotal").textContent=money(cart.reduce((s,x)=>s+x.price*x.qty,0))+" MXN";
-  if(!cart.length){$("cartItems").innerHTML='<p class="empty-cart">Tu bolsa está vacía.</p>';return;}
-  $("cartItems").innerHTML=cart.map((x,i)=>`<div class="cart-row"><div><strong>${x.name}</strong><small>${x.color} · ${money(x.price)} MXN</small><select aria-label="Talla" data-size="${i}">${x.sizes.map(s=>`<option ${s===x.size?"selected":""}>${s}</option>`).join("")}</select><input aria-label="Cantidad" data-qty="${i}" type="number" min="1" max="20" value="${x.qty}" style="width:65px"></div><div><strong>${money(x.price*x.qty)}</strong><br><button class="remove-item" data-remove="${i}">ELIMINAR</button></div></div>`).join("");
-}
-function summaryText(){return cart.map(x=>`${x.name} / ${x.color} / Talla ${x.size} / Cant. ${x.qty} / ${money(x.price*x.qty)} MXN`).join("\n");}
-function openOrder(){
-  if(!cart.length){alert("Agrega al menos una prenda a tu bolsa.");return;}
-  $("orderSummary").innerHTML=cart.map(x=>`${x.name} · ${x.size} · ${x.qty} × ${money(x.price)} MXN`).join("<br>")+"<hr style='border-color:#484139'><strong>TOTAL: "+money(cart.reduce((s,x)=>s+x.price*x.qty,0))+" MXN</strong>";
-  $("formMessage").textContent="";
-  $("modalBackdrop").classList.add("show"); hideCart();
-}
-async function submitOrder(e){
-  e.preventDefault();
-  if(!cart.length)return;
-  const form=new FormData(e.target);
-  const order={
-    customer_name:form.get("name").trim(),
-    phone:form.get("phone").trim(),
-    email:(form.get("email")||"").trim(),
-    city:form.get("city").trim(),
-    state:form.get("state").trim(),
-    address:form.get("address").trim(),
-    notes:(form.get("notes")||"").trim(),
-    items:cart.map(x=>({product:x.name,color:x.color,size:x.size,quantity:x.qty,unit_price:x.price})),
-    total:cart.reduce((s,x)=>s+x.price*x.qty,0),
-    status:"Nuevo"
+const $ = selector => document.querySelector(selector);
+
+const cartDrawer = $("#cartDrawer");
+const backdrop = $("#backdrop");
+const modalBackdrop = $("#modalBackdrop");
+const cartItems = $("#cartItems");
+const cartCount = $("#cartCount");
+const cartTotal = $("#cartTotal");
+const orderSummary = $("#orderSummary");
+const orderForm = $("#orderForm");
+const formMessage = $("#formMessage");
+
+
+/* =========================================
+   SELECCIÓN DE PRODUCTOS Y TALLAS
+========================================= */
+
+function openProductSelector(productId) {
+  const product = products[productId];
+
+  if (!product) return;
+
+  selectedProduct = product;
+  selectedSize = "M";
+
+  const existing = document.querySelector(".size-modal");
+
+  if (existing) existing.remove();
+
+  const sizeModal = document.createElement("div");
+  sizeModal.className = "modal-backdrop active size-modal";
+
+  const availableSizes =
+    product.type === "sudadera"
+      ? ["CH", "M", "G"]
+      : ["CH", "M", "G", "XL", "XXL"];
+
+  sizeModal.innerHTML = `
+    <section class="order-modal size-selector">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">4KINGS / SELECT PRODUCT</p>
+          <h2>ELIGE TU <em>TALLA.</em></h2>
+        </div>
+
+        <button class="close-button size-close" aria-label="Cerrar">×</button>
+      </div>
+
+      <div class="size-product">
+        <img src="${product.image}" alt="${product.name}">
+        <div>
+          <h3>${product.name}</h3>
+          <p>${product.color}</p>
+        </div>
+      </div>
+
+      <p class="size-label">SELECCIONA UNA TALLA</p>
+
+      <div class="size-options">
+        ${availableSizes.map(size => `
+          <button
+            type="button"
+            class="size-option ${size === "M" ? "selected" : ""}"
+            data-size="${size}"
+          >
+            ${size}
+          </button>
+        `).join("")}
+      </div>
+
+      <div class="size-price" id="sizePrice">
+        ${money(getPrice(product, "M", "local"))}
+        <small>Precio local</small>
+      </div>
+
+      <button class="button button-red full size-add">
+        AÑADIR A LA BOLSA <span>↗</span>
+      </button>
+    </section>
+  `;
+
+  document.body.appendChild(sizeModal);
+  document.body.classList.add("no-scroll");
+
+  const updatePrice = () => {
+    const priceElement = sizeModal.querySelector("#sizePrice");
+
+    priceElement.innerHTML = `
+      ${money(getPrice(product, selectedSize, "local"))}
+      <small>Precio local · ${selectedSize}</small>
+    `;
   };
-  const btn=$("submitOrder"); btn.disabled=true; btn.textContent="ENVIANDO...";
-  try{
-    if(configured){
-      const {error}=await db.from("orders").insert(order);
-      if(error)throw error;
-    }else{
-      const local=JSON.parse(localStorage.getItem("4kings_demo_orders")||"[]");
-      local.unshift({...order,id:"DEMO-"+Date.now(),created_at:new Date().toISOString()});
-      localStorage.setItem("4kings_demo_orders",JSON.stringify(local));
+
+  sizeModal.querySelectorAll(".size-option").forEach(button => {
+    button.addEventListener("click", () => {
+      selectedSize = button.dataset.size;
+
+      sizeModal.querySelectorAll(".size-option").forEach(option => {
+        option.classList.remove("selected");
+      });
+
+      button.classList.add("selected");
+      updatePrice();
+    });
+  });
+
+  sizeModal.querySelector(".size-close").addEventListener("click", () => {
+    sizeModal.remove();
+    document.body.classList.remove("no-scroll");
+  });
+
+  sizeModal.addEventListener("click", event => {
+    if (event.target === sizeModal) {
+      sizeModal.remove();
+      document.body.classList.remove("no-scroll");
     }
-    $("formMessage").textContent="¡Pedido recibido! 4KINGS revisará tu solicitud y se pondrá en contacto contigo para confirmar los detalles.";
-    e.target.reset(); cart=[]; renderCart();
-    setTimeout(()=>{$("modalBackdrop").classList.remove("show");},2600);
-  }catch(err){
-    $("formMessage").textContent="No se pudo enviar el pedido. Intenta nuevamente o contacta a 4KINGS. ("+(err.message||"Error")+")";
-  }finally{btn.disabled=false;btn.innerHTML='ENVIAR PEDIDO <span>↗</span>';}
+  });
+
+  sizeModal.querySelector(".size-add").addEventListener("click", () => {
+    addProduct(product.id, selectedSize);
+    sizeModal.remove();
+    document.body.classList.remove("no-scroll");
+    showCart();
+  });
 }
-function route(){
-  const isAdmin=location.hash==="#admin";
-  document.querySelector("main").hidden=isAdmin;
-  document.querySelector(".site-header").hidden=isAdmin;
-  document.querySelector(".topline").hidden=isAdmin;
-  document.querySelector("footer").hidden=isAdmin;
-  $("adminScreen").hidden=!isAdmin;
-  if(isAdmin)checkSession();
+
+
+/* =========================================
+   CARRITO
+========================================= */
+
+function addProduct(productId, size = "M") {
+  const product = products[productId];
+
+  if (!product) return;
+
+  const existing = cart.find(item =>
+    item.id === productId && item.size === size
+  );
+
+  if (existing) {
+    existing.quantity++;
+  } else {
+    cart.push({
+      id: product.id,
+      name: product.name,
+      color: product.color,
+      type: product.type,
+      size,
+      quantity: 1
+    });
+  }
+
+  renderCart();
 }
-async function checkSession(){
-  if(!configured){$("adminLogin").hidden=false;$("adminDashboard").hidden=true;return;}
-  const {data}=await db.auth.getSession();
-  if(data.session){$("adminLogin").hidden=true;$("adminDashboard").hidden=false;loadOrders();}
-  else{$("adminLogin").hidden=false;$("adminDashboard").hidden=true;}
+
+function removeProduct(productId, size) {
+  cart = cart.filter(item =>
+    !(item.id === productId && item.size === size)
+  );
+
+  renderCart();
 }
-async function loadOrders(){
-  try{
-    let rows=[];
-    if(demoMode){rows=JSON.parse(localStorage.getItem("4kings_demo_orders")||"[]");}
-    else{
-      const {data,error}=await db.from("orders").select("*").order("created_at",{ascending:false});
-      if(error)throw error; rows=data||[];
-    }
-    currentOrders=rows; $("orderCount").textContent=`${rows.length} PEDIDO${rows.length===1?"":"S"}`;
-    $("connectionLabel").textContent=demoMode?"MODO DEMOSTRACIÓN":"BASE DE DATOS CONECTADA";
-    $("ordersTable").innerHTML=rows.length?rows.map((o,i)=>`<tr><td><strong>${escapeHtml(o.id||"—")}</strong><br>${new Date(o.created_at||Date.now()).toLocaleString("es-MX")}</td><td><strong>${escapeHtml(o.customer_name)}</strong><br>${escapeHtml(o.phone)}<br>${escapeHtml(o.city)}, ${escapeHtml(o.state)}<br>${escapeHtml(o.address)}</td><td>${(o.items||[]).map(x=>`${escapeHtml(x.product)} · ${escapeHtml(x.size)} × ${x.quantity}`).join("<br>")}${o.notes?`<br><small>${escapeHtml(o.notes)}</small>`:""}</td><td>${money(o.total||0)} MXN</td><td><select class="status-select" data-status="${i}">${["Nuevo","Confirmado","En preparación","Enviado","Entregado","Cancelado"].map(s=>`<option ${s===(o.status||"Nuevo")?"selected":""}>${s}</option>`).join("")}</select></td></tr>`).join(""):'<tr><td colspan="5">Aún no hay pedidos.</td></tr>';
-  }catch(err){$("connectionLabel").textContent="ERROR DE CONEXIÓN";$("ordersTable").innerHTML=`<tr><td colspan="5">${escapeHtml(err.message||"No se pudieron cargar los pedidos.")}</td></tr>`;}
+
+function changeQuantity(productId, size, amount) {
+  const item = cart.find(item =>
+    item.id === productId && item.size === size
+  );
+
+  if (!item) return;
+
+  item.quantity += amount;
+
+  if (item.quantity <= 0) {
+    removeProduct(productId, size);
+  } else {
+    renderCart();
+  }
 }
-function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-document.querySelectorAll("[data-product]").forEach(b=>b.addEventListener("click",()=>addProduct(b.dataset.product)));
-$("openCart").onclick=showCart;$("closeCart").onclick=hideCart;$("backdrop").onclick=hideCart;
-$("cartItems").addEventListener("change",e=>{if(e.target.dataset.size!==undefined)cart[+e.target.dataset.size].size=e.target.value;if(e.target.dataset.qty!==undefined)cart[+e.target.dataset.qty].qty=Math.max(1,Math.min(20,+e.target.value||1));renderCart();});
-$("cartItems").addEventListener("click",e=>{if(e.target.dataset.remove!==undefined){cart.splice(+e.target.dataset.remove,1);renderCart();}});
-$("checkoutButton").onclick=openOrder;$("orderNow").onclick=()=>{if(!cart.length)addProduct("hoodie");openOrder();};
-$("closeModal").onclick=()=>$("modalBackdrop").classList.remove("show");
-$("modalBackdrop").addEventListener("click",e=>{if(e.target===$("modalBackdrop"))$("modalBackdrop").classList.remove("show");});
-$("orderForm").addEventListener("submit",submitOrder);
-$("backToStore").onclick=e=>{e.preventDefault();location.hash="";};
-$("refreshOrders").onclick=loadOrders;
-$("demoAdmin").onclick=()=>{demoMode=true;$("adminLogin").hidden=true;$("adminDashboard").hidden=false;loadOrders();};
-$("loginForm").addEventListener("submit",async e=>{
-  e.preventDefault();$("loginMessage").textContent="";
-  if(!configured){$("loginMessage").textContent="Configura Supabase para activar el acceso privado real. La demo local solo sirve para pruebas.";return;}
-  const f=new FormData(e.target);
-  const {error}=await db.auth.signInWithPassword({email:f.get("email"),password:f.get("password")});
-  if(error){$("loginMessage").textContent=error.message;return;}
-  demoMode=false;checkSession();
+
+function getCartSubtotal(deliveryType) {
+  return cart.reduce((total, item) => {
+    return total +
+      getPrice(item, item.size, deliveryType) * item.quantity;
+  }, 0);
+}
+
+function renderCart() {
+  const totalQuantity = cart.reduce(
+    (total, item) => total + item.quantity,
+    0
+  );
+
+  cartCount.textContent = totalQuantity;
+
+  if (!cart.length) {
+    cartItems.innerHTML = `
+      <p class="empty-cart">Tu bolsa está vacía.</p>
+    `;
+
+    cartTotal.textContent = money(0);
+    return;
+  }
+
+  cartItems.innerHTML = cart.map(item => `
+    <div class="cart-item">
+
+      <div class="cart-item-top">
+        <div>
+          <h4>${item.name}</h4>
+          <p>${item.color} / TALLA ${item.size}</p>
+        </div>
+
+        <span class="cart-item-price">
+          ${money(getPrice(item, item.size, "local") * item.quantity)}
+        </span>
+      </div>
+
+      <div class="cart-item-actions">
+        <button
+          data-action="decrease"
+          data-id="${item.id}"
+          data-size="${item.size}"
+        >−</button>
+
+        <span>${item.quantity}</span>
+
+        <button
+          data-action="increase"
+          data-id="${item.id}"
+          data-size="${item.size}"
+        >+</button>
+
+        <button
+          data-action="remove"
+          data-id="${item.id}"
+          data-size="${item.size}"
+        >ELIMINAR</button>
+      </div>
+
+    </div>
+  `).join("");
+
+  cartTotal.textContent = money(getCartSubtotal("local"));
+}
+
+cartItems.addEventListener("click", event => {
+  const button = event.target.closest("button[data-action]");
+
+  if (!button) return;
+
+  const { action, id, size } = button.dataset;
+
+  if (action === "increase") {
+    changeQuantity(id, size, 1);
+  }
+
+  if (action === "decrease") {
+    changeQuantity(id, size, -1);
+  }
+
+  if (action === "remove") {
+    removeProduct(id, size);
+  }
 });
-$("logoutButton").onclick=async()=>{if(configured&&!demoMode)await db.auth.signOut();demoMode=false;checkSession();};
-$("ordersTable").addEventListener("change",async e=>{
-  if(e.target.dataset.status===undefined)return;
-  const i=+e.target.dataset.status, order=currentOrders[i], status=e.target.value;
-  if(demoMode){const rows=JSON.parse(localStorage.getItem("4kings_demo_orders")||"[]");rows[i].status=status;localStorage.setItem("4kings_demo_orders",JSON.stringify(rows));}
-  else{const {error}=await db.from("orders").update({status}).eq("id",order.id);if(error)alert("No se pudo actualizar el estado: "+error.message);}
+
+function showCart() {
+  cartDrawer.classList.add("active");
+  backdrop.classList.add("active");
+  document.body.classList.add("no-scroll");
+}
+
+function hideCart() {
+  cartDrawer.classList.remove("active");
+  backdrop.classList.remove("active");
+
+  if (!modalBackdrop.classList.contains("active")) {
+    document.body.classList.remove("no-scroll");
+  }
+}
+
+
+/* =========================================
+   FORMULARIO Y ENTREGA
+========================================= */
+
+function updateDeliveryHint() {
+  const city = $("#customerCity").value;
+  const hint = $("#deliveryHint");
+
+  if (!city.trim()) {
+    hint.textContent =
+      "Indica tu ciudad para calcular el tipo de entrega. " +
+      "Moroleón y Uriangato: $15 MXN. " +
+      "Otras ubicaciones: costo de envío pendiente de cotizar.";
+
+    return;
+  }
+
+  currentDelivery = getDelivery(city);
+
+  if (currentDelivery.type === "local") {
+    hint.textContent =
+      "Entrega local: se agregarán $15 MXN al subtotal de tu pedido.";
+
+  } else {
+    hint.textContent =
+      "Tu ubicación requiere envío foráneo. Se mostrará el precio " +
+      "de las prendas y el costo de envío quedará pendiente de cotizar.";
+  }
+
+  updateOrderSummary();
+}
+
+$("#customerCity").addEventListener("input", updateDeliveryHint);
+
+function getFinalOrderTotal() {
+  const subtotal = getCartSubtotal(currentDelivery.type);
+
+  if (currentDelivery.type === "local") {
+    return subtotal + 15;
+  }
+
+  return subtotal;
+}
+
+function summaryText() {
+  if (!cart.length) return "Tu bolsa está vacía.";
+
+  const subtotal = getCartSubtotal(currentDelivery.type);
+
+  const items = cart.map(item => {
+    const price = getPrice(item, item.size, currentDelivery.type);
+
+    return `
+      <div>
+        ${item.quantity} × ${item.name}
+        (${item.color}, ${item.size}) —
+        ${money(price * item.quantity)}
+      </div>
+    `;
+  }).join("");
+
+  const delivery = currentDelivery.type === "local"
+    ? `<div>Entrega local: ${money(15)}</div>`
+    : `<div>Envío: pendiente de cotizar</div>`;
+
+  const total = currentDelivery.type === "local"
+    ? `<strong>Total: ${money(subtotal + 15)}</strong>`
+    : `<strong>Subtotal: ${money(subtotal)} + costo de envío</strong>`;
+
+  return `
+    ${items}
+    <hr>
+    <div>Subtotal: ${money(subtotal)}</div>
+    ${delivery}
+    ${total}
+  `;
+}
+
+function updateOrderSummary() {
+  orderSummary.innerHTML = summaryText();
+}
+
+function openOrder() {
+  if (!cart.length) {
+    alert("Primero agrega al menos una prenda a tu bolsa.");
+    return;
+  }
+
+  hideCart();
+
+  modalBackdrop.classList.add("active");
+  document.body.classList.add("no-scroll");
+
+  updateDeliveryHint();
+  updateOrderSummary();
+}
+
+function closeOrder() {
+  modalBackdrop.classList.remove("active");
+  document.body.classList.remove("no-scroll");
+}
+
+
+/* =========================================
+   GUARDAR PEDIDO
+========================================= */
+
+async function submitOrder(event) {
+  event.preventDefault();
+
+  if (!cart.length) {
+    formMessage.textContent = "Tu bolsa está vacía.";
+    return;
+  }
+
+  const formData = new FormData(orderForm);
+
+  const customer = {
+    name: formData.get("name").trim(),
+    phone: formData.get("phone").trim(),
+    email: formData.get("email").trim(),
+    city: formData.get("city").trim(),
+    state: formData.get("state").trim(),
+    address: formData.get("address").trim(),
+    notes: formData.get("notes").trim()
+  };
+
+  currentDelivery = getDelivery(customer.city);
+
+  const subtotal = getCartSubtotal(currentDelivery.type);
+  const deliveryCost = currentDelivery.type === "local" ? 15 : null;
+  const total = deliveryCost === null
+    ? subtotal
+    : subtotal + deliveryCost;
+
+  const orderItems = cart.map(item => ({
+    product: item.name,
+    color: item.color,
+    size: item.size,
+    quantity: item.quantity,
+    unit_price: getPrice(item, item.size, currentDelivery.type)
+  }));
+
+  const order = {
+    customer_name: customer.name,
+    phone: customer.phone,
+    email: customer.email || null,
+    city: customer.city,
+    state: customer.state,
+    address: customer.address,
+    notes: [
+      customer.notes,
+      `Tipo de entrega: ${currentDelivery.label}`,
+      deliveryCost === null
+        ? "Costo de envío pendiente de cotizar."
+        : `Costo de entrega: ${money(deliveryCost)}`
+    ].filter(Boolean).join(" | "),
+    items: orderItems,
+    total,
+    status: "Pendiente"
+  };
+
+  const submitButton = $("#submitOrder");
+
+  submitButton.disabled = true;
+  submitButton.textContent = "ENVIANDO PEDIDO...";
+  formMessage.textContent = "";
+
+  try {
+    if (supabaseClient && !demoMode) {
+      const { error } = await supabaseClient
+        .from("orders")
+        .insert([order]);
+
+      if (error) throw error;
+
+    } else {
+      const localOrders = JSON.parse(
+        localStorage.getItem("4kings_orders") || "[]"
+      );
+
+      localOrders.push({
+        ...order,
+        id: Date.now(),
+        created_at: new Date().toISOString()
+      });
+
+      localStorage.setItem(
+        "4kings_orders",
+        JSON.stringify(localOrders)
+      );
+    }
+
+    formMessage.textContent =
+      "¡Tu pedido fue registrado! El equipo de 4KINGS se pondrá en contacto contigo para confirmar los detalles.";
+
+    cart = [];
+    renderCart();
+    orderForm.reset();
+    updateDeliveryHint();
+    updateOrderSummary();
+
+  } catch (error) {
+    console.error("Error al guardar pedido:", error);
+
+    formMessage.textContent =
+      "No se pudo registrar el pedido. Revisa tu conexión o inténtalo nuevamente.";
+
+  } finally {
+    submitButton.disabled = false;
+    submitButton.innerHTML = 'ENVIAR PEDIDO <span>↗</span>';
+  }
+}
+
+
+/* =========================================
+   PANEL ADMINISTRADOR
+========================================= */
+
+function openAdmin() {
+  $("#adminScreen").hidden = false;
+  document.body.classList.add("no-scroll");
+}
+
+function closeAdmin() {
+  $("#adminScreen").hidden = true;
+  document.body.classList.remove("no-scroll");
+}
+
+function showAdminDashboard() {
+  $("#adminLogin").hidden = true;
+  $("#adminDashboard").hidden = false;
+}
+
+function showAdminLogin() {
+  $("#adminLogin").hidden = false;
+  $("#adminDashboard").hidden = true;
+}
+
+async function loadOrders() {
+  const table = $("#ordersTable");
+  const count = $("#orderCount");
+
+  table.innerHTML = `
+    <tr>
+      <td colspan="5">Cargando pedidos...</td>
+    </tr>
+  `;
+
+  try {
+    let orders = [];
+
+    if (demoMode) {
+      orders = JSON.parse(
+        localStorage.getItem("4kings_orders") || "[]"
+      );
+
+    } else if (supabaseClient) {
+      const { data, error } = await supabaseClient
+        .from("orders")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+
+      orders = data || [];
+
+    } else {
+      throw new Error("Supabase no está configurado.");
+    }
+
+    currentOrders = orders;
+
+    count.textContent = `${orders.length} PEDIDOS`;
+
+    if (!orders.length) {
+      table.innerHTML = `
+        <tr>
+          <td colspan="5">Aún no hay pedidos.</td>
+        </tr>
+      `;
+
+      return;
+    }
+
+    table.innerHTML = orders.map(order => {
+      const date = order.created_at
+        ? new Date(order.created_at).toLocaleDateString("es-MX")
+        : "Sin fecha";
+
+      const productsText = Array.isArray(order.items)
+        ? order.items.map(item =>
+            `${item.quantity} × ${item.product} (${item.size})`
+          ).join("<br>")
+        : "Sin información";
+
+      return `
+        <tr>
+          <td>
+            #${order.id}<br>
+            <small>${date}</small>
+          </td>
+
+          <td>
+            <strong>${escapeHTML(order.customer_name || "")}</strong><br>
+            ${escapeHTML(order.phone || "")}<br>
+            ${escapeHTML(order.city || "")},
+            ${escapeHTML(order.state || "")}
+          </td>
+
+          <td>${productsText}</td>
+
+          <td>${money(Number(order.total || 0))}</td>
+
+          <td>
+            <select data-order-status="${order.id}">
+              ${["Pendiente", "Confirmado", "En preparación", "Enviado", "Entregado", "Cancelado"]
+                .map(status => `
+                  <option
+                    value="${status}"
+                    ${order.status === status ? "selected" : ""}
+                  >
+                    ${status}
+                  </option>
+                `).join("")}
+            </select>
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+  } catch (error) {
+    console.error(error);
+
+    table.innerHTML = `
+      <tr>
+        <td colspan="5">
+          No se pudieron cargar los pedidos. Revisa la conexión.
+        </td>
+      </tr>
+    `;
+  }
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[character]);
+}
+
+async function updateOrderStatus(orderId, status) {
+  try {
+    if (demoMode) {
+      const orders = JSON.parse(
+        localStorage.getItem("4kings_orders") || "[]"
+      );
+
+      const updated = orders.map(order =>
+        String(order.id) === String(orderId)
+          ? { ...order, status }
+          : order
+      );
+
+      localStorage.setItem(
+        "4kings_orders",
+        JSON.stringify(updated)
+      );
+
+    } else if (supabaseClient) {
+      const { error } = await supabaseClient
+        .from("orders")
+        .update({ status })
+        .eq("id", orderId);
+
+      if (error) throw error;
+    }
+
+    await loadOrders();
+
+  } catch (error) {
+    console.error(error);
+    alert("No se pudo actualizar el estado del pedido.");
+  }
+}
+
+
+/* =========================================
+   LOGIN ADMIN
+========================================= */
+
+async function loginAdmin(event) {
+  event.preventDefault();
+
+  const formData = new FormData($("#loginForm"));
+
+  const email = formData.get("email");
+  const password = formData.get("password");
+
+  const message = $("#loginMessage");
+
+  if (!supabaseClient) {
+    message.textContent =
+      "No se encontró la conexión de Supabase.";
+    return;
+  }
+
+  message.textContent = "Verificando acceso...";
+
+  try {
+    const { error } = await supabaseClient.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) throw error;
+
+    demoMode = false;
+
+    showAdminDashboard();
+
+    $("#connectionLabel").textContent = "SUPABASE CONECTADO";
+
+    await loadOrders();
+
+  } catch (error) {
+    console.error(error);
+
+    message.textContent =
+      "No se pudo iniciar sesión. Revisa tus datos.";
+  }
+}
+
+async function logoutAdmin() {
+  if (supabaseClient && !demoMode) {
+    await supabaseClient.auth.signOut();
+  }
+
+  demoMode = false;
+  showAdminLogin();
+}
+
+function openDemoAdmin() {
+  demoMode = true;
+
+  showAdminDashboard();
+
+  $("#connectionLabel").textContent = "MODO DEMOSTRACIÓN";
+
   loadOrders();
+}
+
+
+/* =========================================
+   EVENTOS
+========================================= */
+
+// Abrir carrito
+$("#openCart").addEventListener("click", showCart);
+
+// Cerrar carrito
+$("#closeCart").addEventListener("click", hideCart);
+backdrop.addEventListener("click", hideCart);
+
+// Abrir selector de talla
+document.querySelectorAll("[data-product]").forEach(button => {
+  button.addEventListener("click", () => {
+    openProductSelector(button.dataset.product);
+  });
 });
-window.addEventListener("hashchange",route);route();renderCart();
+
+// Ir al formulario
+$("#checkoutButton").addEventListener("click", openOrder);
+$("#orderNow").addEventListener("click", openOrder);
+
+// Cerrar formulario
+$("#closeModal").addEventListener("click", closeOrder);
+
+modalBackdrop.addEventListener("click", event => {
+  if (event.target === modalBackdrop) {
+    closeOrder();
+  }
+});
+
+// Enviar pedido
+orderForm.addEventListener("submit", submitOrder);
+
+// Acceso administrador desde la dirección web
+if (window.location.hash === "#admin") {
+  openAdmin();
+}
+
+// Regresar a tienda
+$("#backToStore").addEventListener("click", event => {
+  event.preventDefault();
+  closeAdmin();
+  window.location.hash = "";
+});
+
+// Login
+$("#loginForm").addEventListener("submit", loginAdmin);
+
+// Demo
+$("#demoAdmin").addEventListener("click", openDemoAdmin);
+
+// Actualizar pedidos
+$("#refreshOrders").addEventListener("click", loadOrders);
+
+// Cerrar sesión
+$("#logoutButton").addEventListener("click", logoutAdmin);
+
+// Cambiar estado de pedidos
+$("#ordersTable").addEventListener("change", event => {
+  const select = event.target.closest("[data-order-status]");
+
+  if (!select) return;
+
+  updateOrderStatus(
+    select.dataset.orderStatus,
+    select.value
+  );
+});
+
+
+/* =========================================
+   INICIALIZACIÓN
+========================================= */
+
+renderCart();
+
+console.log("4KINGS — Tienda inicializada.");
