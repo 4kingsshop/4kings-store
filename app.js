@@ -1,20 +1,32 @@
 
 /* =========================================
    4KINGS — APP.JS
+   Tienda online / Carrito / Pedidos / Admin
 ========================================= */
 
-/*
-  CONFIGURACIÓN:
-  La conexión de Supabase se toma de supabase-config.js.
-  Si no existe, la tienda funcionará en modo local de demostración.
-*/
+
+/* =========================================
+   1. CONEXIÓN SUPABASE
+========================================= */
+
+const supabaseConfig = window.SUPABASE_CONFIG;
 
 const supabaseClient =
-  window.supabaseClient ||
-  window.supabase?.createClient?.(
-    window.SUPABASE_URL || "",
-    window.SUPABASE_ANON_KEY || ""
-  );
+  window.supabase &&
+  supabaseConfig?.url &&
+  supabaseConfig?.anonKey
+    ? window.supabase.createClient(
+        supabaseConfig.url,
+        supabaseConfig.anonKey
+      )
+    : null;
+
+
+/* =========================================
+   2. FUNCIONES GENERALES
+========================================= */
+
+const $ = selector => document.querySelector(selector);
 
 const money = value =>
   new Intl.NumberFormat("es-MX", {
@@ -23,9 +35,19 @@ const money = value =>
     maximumFractionDigits: 0
   }).format(value);
 
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[character]);
+}
+
 
 /* =========================================
-   PRODUCTOS
+   3. PRODUCTOS
 ========================================= */
 
 const products = {
@@ -120,7 +142,7 @@ const products = {
 
 
 /* =========================================
-   PRECIOS
+   4. PRECIOS Y ENTREGA
 ========================================= */
 
 function getPrice(product, size, deliveryType) {
@@ -136,7 +158,7 @@ function getPrice(product, size, deliveryType) {
 }
 
 function getDelivery(city) {
-  const normalized = city
+  const normalized = String(city || "")
     .trim()
     .toLowerCase()
     .normalize("NFD")
@@ -162,12 +184,13 @@ function getDelivery(city) {
 
 
 /* =========================================
-   ESTADO
+   5. ESTADO DE LA TIENDA
 ========================================= */
 
 let cart = [];
 let selectedProduct = null;
 let selectedSize = "M";
+
 let currentDelivery = {
   type: "outside",
   cost: null
@@ -175,8 +198,6 @@ let currentDelivery = {
 
 let demoMode = false;
 let currentOrders = [];
-
-const $ = selector => document.querySelector(selector);
 
 const cartDrawer = $("#cartDrawer");
 const backdrop = $("#backdrop");
@@ -190,7 +211,7 @@ const formMessage = $("#formMessage");
 
 
 /* =========================================
-   SELECCIÓN DE PRODUCTOS Y TALLAS
+   6. SELECTOR DE TALLAS
 ========================================= */
 
 function openProductSelector(productId) {
@@ -205,29 +226,36 @@ function openProductSelector(productId) {
 
   if (existing) existing.remove();
 
-  const sizeModal = document.createElement("div");
-  sizeModal.className = "modal-backdrop active size-modal";
-
   const availableSizes =
     product.type === "sudadera"
       ? ["CH", "M", "G"]
       : ["CH", "M", "G", "XL", "XXL"];
 
+  const sizeModal = document.createElement("div");
+
+  sizeModal.className = "modal-backdrop active size-modal";
+
   sizeModal.innerHTML = `
     <section class="order-modal size-selector">
+
       <div class="modal-head">
         <div>
           <p class="eyebrow">4KINGS / SELECT PRODUCT</p>
           <h2>ELIGE TU <em>TALLA.</em></h2>
         </div>
 
-        <button class="close-button size-close" aria-label="Cerrar">×</button>
+        <button
+          class="close-button size-close"
+          aria-label="Cerrar"
+          type="button"
+        >×</button>
       </div>
 
       <div class="size-product">
-        <img src="${product.image}" alt="${product.name}">
+        <img src="${product.image}" alt="${escapeHTML(product.name)}">
+
         <div>
-          <h3>${product.name}</h3>
+          <h3>${escapeHTML(product.name)}</h3>
           <p>${product.color}</p>
         </div>
       </div>
@@ -251,23 +279,27 @@ function openProductSelector(productId) {
         <small>Precio local</small>
       </div>
 
-      <button class="button button-red full size-add">
+      <button
+        type="button"
+        class="button button-red full size-add"
+      >
         AÑADIR A LA BOLSA <span>↗</span>
       </button>
+
     </section>
   `;
 
   document.body.appendChild(sizeModal);
   document.body.classList.add("no-scroll");
 
-  const updatePrice = () => {
+  function updatePrice() {
     const priceElement = sizeModal.querySelector("#sizePrice");
 
     priceElement.innerHTML = `
       ${money(getPrice(product, selectedSize, "local"))}
       <small>Precio local · ${selectedSize}</small>
     `;
-  };
+  }
 
   sizeModal.querySelectorAll(".size-option").forEach(button => {
     button.addEventListener("click", () => {
@@ -282,29 +314,34 @@ function openProductSelector(productId) {
     });
   });
 
-  sizeModal.querySelector(".size-close").addEventListener("click", () => {
+  function closeSelector() {
     sizeModal.remove();
-    document.body.classList.remove("no-scroll");
-  });
+
+    if (!modalBackdrop?.classList.contains("active")) {
+      document.body.classList.remove("no-scroll");
+    }
+  }
+
+  sizeModal.querySelector(".size-close")
+    .addEventListener("click", closeSelector);
 
   sizeModal.addEventListener("click", event => {
     if (event.target === sizeModal) {
-      sizeModal.remove();
-      document.body.classList.remove("no-scroll");
+      closeSelector();
     }
   });
 
-  sizeModal.querySelector(".size-add").addEventListener("click", () => {
-    addProduct(product.id, selectedSize);
-    sizeModal.remove();
-    document.body.classList.remove("no-scroll");
-    showCart();
-  });
+  sizeModal.querySelector(".size-add")
+    .addEventListener("click", () => {
+      addProduct(product.id, selectedSize);
+      closeSelector();
+      showCart();
+    });
 }
 
 
 /* =========================================
-   CARRITO
+   7. CARRITO
 ========================================= */
 
 function addProduct(productId, size = "M") {
@@ -385,17 +422,21 @@ function renderCart() {
 
       <div class="cart-item-top">
         <div>
-          <h4>${item.name}</h4>
+          <h4>${escapeHTML(item.name)}</h4>
           <p>${item.color} / TALLA ${item.size}</p>
         </div>
 
         <span class="cart-item-price">
-          ${money(getPrice(item, item.size, "local") * item.quantity)}
+          ${money(
+            getPrice(item, item.size, "local") * item.quantity
+          )}
         </span>
       </div>
 
       <div class="cart-item-actions">
+
         <button
+          type="button"
           data-action="decrease"
           data-id="${item.id}"
           data-size="${item.size}"
@@ -404,16 +445,19 @@ function renderCart() {
         <span>${item.quantity}</span>
 
         <button
+          type="button"
           data-action="increase"
           data-id="${item.id}"
           data-size="${item.size}"
         >+</button>
 
         <button
+          type="button"
           data-action="remove"
           data-id="${item.id}"
           data-size="${item.size}"
         >ELIMINAR</button>
+
       </div>
 
     </div>
@@ -459,16 +503,20 @@ function hideCart() {
 
 
 /* =========================================
-   FORMULARIO Y ENTREGA
+   8. FORMULARIO DE PEDIDO
 ========================================= */
 
 function updateDeliveryHint() {
-  const city = $("#customerCity").value;
+  const cityInput = $("#customerCity");
   const hint = $("#deliveryHint");
+
+  if (!cityInput || !hint) return;
+
+  const city = cityInput.value;
 
   if (!city.trim()) {
     hint.textContent =
-      "Indica tu ciudad para calcular el tipo de entrega. " +
+      "Indica tu ciudad para calcular la entrega. " +
       "Moroleón y Uriangato: $15 MXN. " +
       "Otras ubicaciones: costo de envío pendiente de cotizar.";
 
@@ -480,26 +528,20 @@ function updateDeliveryHint() {
   if (currentDelivery.type === "local") {
     hint.textContent =
       "Entrega local: se agregarán $15 MXN al subtotal de tu pedido.";
-
   } else {
     hint.textContent =
-      "Tu ubicación requiere envío foráneo. Se mostrará el precio " +
-      "de las prendas y el costo de envío quedará pendiente de cotizar.";
+      "Envío foráneo: el costo de envío queda pendiente de cotizar.";
   }
 
   updateOrderSummary();
 }
 
-$("#customerCity").addEventListener("input", updateDeliveryHint);
-
 function getFinalOrderTotal() {
   const subtotal = getCartSubtotal(currentDelivery.type);
 
-  if (currentDelivery.type === "local") {
-    return subtotal + 15;
-  }
-
-  return subtotal;
+  return currentDelivery.type === "local"
+    ? subtotal + 15
+    : subtotal;
 }
 
 function summaryText() {
@@ -508,11 +550,15 @@ function summaryText() {
   const subtotal = getCartSubtotal(currentDelivery.type);
 
   const items = cart.map(item => {
-    const price = getPrice(item, item.size, currentDelivery.type);
+    const price = getPrice(
+      item,
+      item.size,
+      currentDelivery.type
+    );
 
     return `
       <div>
-        ${item.quantity} × ${item.name}
+        ${item.quantity} × ${escapeHTML(item.name)}
         (${item.color}, ${item.size}) —
         ${money(price * item.quantity)}
       </div>
@@ -537,7 +583,9 @@ function summaryText() {
 }
 
 function updateOrderSummary() {
-  orderSummary.innerHTML = summaryText();
+  if (orderSummary) {
+    orderSummary.innerHTML = summaryText();
+  }
 }
 
 function openOrder() {
@@ -562,7 +610,7 @@ function closeOrder() {
 
 
 /* =========================================
-   GUARDAR PEDIDO
+   9. GUARDAR PEDIDO
 ========================================= */
 
 async function submitOrder(event) {
@@ -576,29 +624,37 @@ async function submitOrder(event) {
   const formData = new FormData(orderForm);
 
   const customer = {
-    name: formData.get("name").trim(),
-    phone: formData.get("phone").trim(),
-    email: formData.get("email").trim(),
-    city: formData.get("city").trim(),
-    state: formData.get("state").trim(),
-    address: formData.get("address").trim(),
-    notes: formData.get("notes").trim()
+    name: String(formData.get("name") || "").trim(),
+    phone: String(formData.get("phone") || "").trim(),
+    email: String(formData.get("email") || "").trim(),
+    city: String(formData.get("city") || "").trim(),
+    state: String(formData.get("state") || "").trim(),
+    address: String(formData.get("address") || "").trim(),
+    notes: String(formData.get("notes") || "").trim()
   };
 
   currentDelivery = getDelivery(customer.city);
 
   const subtotal = getCartSubtotal(currentDelivery.type);
-  const deliveryCost = currentDelivery.type === "local" ? 15 : null;
-  const total = deliveryCost === null
-    ? subtotal
-    : subtotal + deliveryCost;
+
+  const deliveryCost =
+    currentDelivery.type === "local" ? 15 : null;
+
+  const total =
+    deliveryCost === null
+      ? subtotal
+      : subtotal + deliveryCost;
 
   const orderItems = cart.map(item => ({
     product: item.name,
     color: item.color,
     size: item.size,
     quantity: item.quantity,
-    unit_price: getPrice(item, item.size, currentDelivery.type)
+    unit_price: getPrice(
+      item,
+      item.size,
+      currentDelivery.type
+    )
   }));
 
   const order = {
@@ -608,6 +664,7 @@ async function submitOrder(event) {
     city: customer.city,
     state: customer.state,
     address: customer.address,
+
     notes: [
       customer.notes,
       `Tipo de entrega: ${currentDelivery.label}`,
@@ -615,6 +672,7 @@ async function submitOrder(event) {
         ? "Costo de envío pendiente de cotizar."
         : `Costo de entrega: ${money(deliveryCost)}`
     ].filter(Boolean).join(" | "),
+
     items: orderItems,
     total,
     status: "Pendiente"
@@ -624,6 +682,7 @@ async function submitOrder(event) {
 
   submitButton.disabled = true;
   submitButton.textContent = "ENVIANDO PEDIDO...";
+
   formMessage.textContent = "";
 
   try {
@@ -655,6 +714,7 @@ async function submitOrder(event) {
       "¡Tu pedido fue registrado! El equipo de 4KINGS se pondrá en contacto contigo para confirmar los detalles.";
 
     cart = [];
+
     renderCart();
     orderForm.reset();
     updateDeliveryHint();
@@ -674,7 +734,7 @@ async function submitOrder(event) {
 
 
 /* =========================================
-   PANEL ADMINISTRADOR
+   10. PANEL DE ADMINISTRACIÓN
 ========================================= */
 
 function openAdmin() {
@@ -696,6 +756,11 @@ function showAdminLogin() {
   $("#adminLogin").hidden = false;
   $("#adminDashboard").hidden = true;
 }
+
+
+/* =========================================
+   11. CARGAR PEDIDOS
+========================================= */
 
 async function loadOrders() {
   const table = $("#ordersTable");
@@ -750,22 +815,23 @@ async function loadOrders() {
 
       const productsText = Array.isArray(order.items)
         ? order.items.map(item =>
-            `${item.quantity} × ${item.product} (${item.size})`
+            `${item.quantity} × ${escapeHTML(item.product)} (${escapeHTML(item.size)})`
           ).join("<br>")
         : "Sin información";
 
       return `
         <tr>
+
           <td>
-            #${order.id}<br>
+            #${escapeHTML(order.id)}<br>
             <small>${date}</small>
           </td>
 
           <td>
-            <strong>${escapeHTML(order.customer_name || "")}</strong><br>
-            ${escapeHTML(order.phone || "")}<br>
-            ${escapeHTML(order.city || "")},
-            ${escapeHTML(order.state || "")}
+            <strong>${escapeHTML(order.customer_name)}</strong><br>
+            ${escapeHTML(order.phone)}<br>
+            ${escapeHTML(order.city)},
+            ${escapeHTML(order.state)}
           </td>
 
           <td>${productsText}</td>
@@ -773,18 +839,25 @@ async function loadOrders() {
           <td>${money(Number(order.total || 0))}</td>
 
           <td>
-            <select data-order-status="${order.id}">
-              ${["Pendiente", "Confirmado", "En preparación", "Enviado", "Entregado", "Cancelado"]
-                .map(status => `
-                  <option
-                    value="${status}"
-                    ${order.status === status ? "selected" : ""}
-                  >
-                    ${status}
-                  </option>
-                `).join("")}
+            <select data-order-status="${escapeHTML(order.id)}">
+              ${[
+                "Pendiente",
+                "Confirmado",
+                "En preparación",
+                "Enviado",
+                "Entregado",
+                "Cancelado"
+              ].map(status => `
+                <option
+                  value="${status}"
+                  ${order.status === status ? "selected" : ""}
+                >
+                  ${status}
+                </option>
+              `).join("")}
             </select>
           </td>
+
         </tr>
       `;
     }).join("");
@@ -802,15 +875,10 @@ async function loadOrders() {
   }
 }
 
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, character => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  })[character]);
-}
+
+/* =========================================
+   12. ACTUALIZAR ESTADO DE PEDIDOS
+========================================= */
 
 async function updateOrderStatus(orderId, status) {
   try {
@@ -837,6 +905,9 @@ async function updateOrderStatus(orderId, status) {
         .eq("id", orderId);
 
       if (error) throw error;
+
+    } else {
+      throw new Error("Supabase no está configurado.");
     }
 
     await loadOrders();
@@ -849,7 +920,7 @@ async function updateOrderStatus(orderId, status) {
 
 
 /* =========================================
-   LOGIN ADMIN
+   13. INICIAR SESIÓN ADMINISTRADOR
 ========================================= */
 
 async function loginAdmin(event) {
@@ -871,10 +942,11 @@ async function loginAdmin(event) {
   message.textContent = "Verificando acceso...";
 
   try {
-    const { error } = await supabaseClient.auth.signInWithPassword({
-      email,
-      password
-    });
+    const { error } =
+      await supabaseClient.auth.signInWithPassword({
+        email,
+        password
+      });
 
     if (error) throw error;
 
@@ -900,22 +972,29 @@ async function logoutAdmin() {
   }
 
   demoMode = false;
+
   showAdminLogin();
 }
+
+
+/* =========================================
+   14. MODO DEMOSTRACIÓN
+========================================= */
 
 function openDemoAdmin() {
   demoMode = true;
 
   showAdminDashboard();
 
-  $("#connectionLabel").textContent = "MODO DEMOSTRACIÓN";
+  $("#connectionLabel").textContent =
+    "MODO DEMOSTRACIÓN";
 
   loadOrders();
 }
 
 
 /* =========================================
-   EVENTOS
+   15. EVENTOS DE LA TIENDA
 ========================================= */
 
 // Abrir carrito
@@ -923,17 +1002,19 @@ $("#openCart").addEventListener("click", showCart);
 
 // Cerrar carrito
 $("#closeCart").addEventListener("click", hideCart);
+
 backdrop.addEventListener("click", hideCart);
 
-// Abrir selector de talla
+// Selector de tallas y productos
 document.querySelectorAll("[data-product]").forEach(button => {
   button.addEventListener("click", () => {
     openProductSelector(button.dataset.product);
   });
 });
 
-// Ir al formulario
+// Abrir formulario de pedido
 $("#checkoutButton").addEventListener("click", openOrder);
+
 $("#orderNow").addEventListener("click", openOrder);
 
 // Cerrar formulario
@@ -945,36 +1026,63 @@ modalBackdrop.addEventListener("click", event => {
   }
 });
 
+// Actualizar tipo de entrega
+$("#customerCity").addEventListener(
+  "input",
+  updateDeliveryHint
+);
+
 // Enviar pedido
 orderForm.addEventListener("submit", submitOrder);
 
-// Acceso administrador desde la dirección web
+
+/* =========================================
+   16. EVENTOS DEL ADMINISTRADOR
+========================================= */
+
+// Abrir administrador mediante #admin
 if (window.location.hash === "#admin") {
   openAdmin();
 }
 
-// Regresar a tienda
+// Regresar a la tienda
 $("#backToStore").addEventListener("click", event => {
   event.preventDefault();
+
   closeAdmin();
+
   window.location.hash = "";
 });
 
-// Login
-$("#loginForm").addEventListener("submit", loginAdmin);
+// Iniciar sesión
+$("#loginForm").addEventListener(
+  "submit",
+  loginAdmin
+);
 
-// Demo
-$("#demoAdmin").addEventListener("click", openDemoAdmin);
+// Modo demostración
+$("#demoAdmin").addEventListener(
+  "click",
+  openDemoAdmin
+);
 
 // Actualizar pedidos
-$("#refreshOrders").addEventListener("click", loadOrders);
+$("#refreshOrders").addEventListener(
+  "click",
+  loadOrders
+);
 
 // Cerrar sesión
-$("#logoutButton").addEventListener("click", logoutAdmin);
+$("#logoutButton").addEventListener(
+  "click",
+  logoutAdmin
+);
 
 // Cambiar estado de pedidos
 $("#ordersTable").addEventListener("change", event => {
-  const select = event.target.closest("[data-order-status]");
+  const select = event.target.closest(
+    "[data-order-status]"
+  );
 
   if (!select) return;
 
@@ -986,9 +1094,15 @@ $("#ordersTable").addEventListener("change", event => {
 
 
 /* =========================================
-   INICIALIZACIÓN
+   17. INICIALIZACIÓN
 ========================================= */
 
 renderCart();
 
 console.log("4KINGS — Tienda inicializada.");
+
+if (!supabaseClient) {
+  console.warn(
+    "4KINGS: Supabase no está conectado. Revisa supabase-config.js."
+  );
+}
