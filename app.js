@@ -45,6 +45,14 @@ function escapeHTML(value) {
   })[character]);
 }
 
+function normalizeText(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
 
 /* =========================================
    3. PRODUCTOS
@@ -157,28 +165,29 @@ function getPrice(product, size, deliveryType) {
   return deliveryType === "local" ? 190 : 199;
 }
 
-function getDelivery(city) {
-  const normalized = String(city || "")
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-
-  if (
-    normalized === "moroleon" ||
-    normalized === "uriangato"
-  ) {
+function getDelivery(zone) {
+  if (zone === "moroleon" || zone === "uriangato") {
     return {
       type: "local",
       cost: 15,
-      label: "Entrega local"
+      label: zone === "moroleon"
+        ? "Entrega local - Moroleón"
+        : "Entrega local - Uriangato"
+    };
+  }
+
+  if (zone === "outside") {
+    return {
+      type: "outside",
+      cost: null,
+      label: "Envío foráneo"
     };
   }
 
   return {
-    type: "outside",
+    type: "pending",
     cost: null,
-    label: "Envío por cotizar"
+    label: "Zona sin seleccionar"
   };
 }
 
@@ -191,10 +200,7 @@ let cart = [];
 let selectedProduct = null;
 let selectedSize = "M";
 
-let currentDelivery = {
-  type: "outside",
-  cost: null
-};
+let currentDelivery = getDelivery("");
 
 let demoMode = false;
 let currentOrders = [];
@@ -211,7 +217,49 @@ const formMessage = $("#formMessage");
 
 
 /* =========================================
-   6. SELECTOR DE TALLAS
+   6. SELECTOR DE ZONA
+========================================= */
+
+function createDeliverySelector() {
+  if (!orderForm || $("#deliveryZone")) return;
+
+  const zoneContainer = document.createElement("div");
+
+  zoneContainer.className = "delivery-zone-field";
+
+  zoneContainer.innerHTML = `
+    <label for="deliveryZone">
+      ZONA DE ENTREGA
+    </label>
+
+    <select
+      id="deliveryZone"
+      name="deliveryZone"
+      required
+    >
+      <option value="">Selecciona tu zona</option>
+      <option value="moroleon">Moroleón</option>
+      <option value="uriangato">Uriangato</option>
+      <option value="outside">Otra ciudad (foráneo)</option>
+    </select>
+
+    <p class="delivery-zone-description">
+      Selecciona tu zona para calcular correctamente
+      el precio de tu pedido.
+    </p>
+  `;
+
+  orderForm.insertBefore(
+    zoneContainer,
+    orderForm.firstElementChild
+  );
+}
+
+createDeliverySelector();
+
+
+/* =========================================
+   7. SELECTOR DE TALLAS
 ========================================= */
 
 function openProductSelector(productId) {
@@ -341,7 +389,7 @@ function openProductSelector(productId) {
 
 
 /* =========================================
-   7. CARRITO
+   8. CARRITO
 ========================================= */
 
 function addProduct(productId, size = "M") {
@@ -394,6 +442,10 @@ function changeQuantity(productId, size, amount) {
 }
 
 function getCartSubtotal(deliveryType) {
+  if (deliveryType !== "local" && deliveryType !== "outside") {
+    return 0;
+  }
+
   return cart.reduce((total, item) => {
     return total +
       getPrice(item, item.size, deliveryType) * item.quantity;
@@ -503,49 +555,54 @@ function hideCart() {
 
 
 /* =========================================
-   8. FORMULARIO DE PEDIDO
+   9. FORMULARIO DE PEDIDO
 ========================================= */
 
 function updateDeliveryHint() {
-  const cityInput = $("#customerCity");
+  const zoneInput = $("#deliveryZone");
   const hint = $("#deliveryHint");
 
-  if (!cityInput || !hint) return;
+  if (!zoneInput || !hint) return;
 
-  const city = cityInput.value;
+  currentDelivery = getDelivery(zoneInput.value);
 
-  if (!city.trim()) {
+  if (currentDelivery.type === "pending") {
     hint.textContent =
-      "Indica tu ciudad para calcular la entrega. " +
-      "Moroleón y Uriangato: $15 MXN. " +
-      "Otras ubicaciones: costo de envío pendiente de cotizar.";
+      "Primero selecciona Moroleón, Uriangato u Otra ciudad para calcular tu pedido.";
 
+    updateOrderSummary();
     return;
   }
 
-  currentDelivery = getDelivery(city);
-
   if (currentDelivery.type === "local") {
     hint.textContent =
-      "Entrega local: se agregarán $15 MXN al subtotal de tu pedido.";
+      "Entrega local: se agregarán $15 MXN al pedido. " +
+      "Escribe tu ciudad y dirección en los siguientes campos.";
   } else {
     hint.textContent =
-      "Envío foráneo: el costo de envío queda pendiente de cotizar.";
+      "Envío foráneo: el costo de envío se cotizará posteriormente.";
   }
 
   updateOrderSummary();
 }
 
-function getFinalOrderTotal() {
-  const subtotal = getCartSubtotal(currentDelivery.type);
-
-  return currentDelivery.type === "local"
-    ? subtotal + 15
-    : subtotal;
-}
-
 function summaryText() {
   if (!cart.length) return "Tu bolsa está vacía.";
+
+  if (currentDelivery.type === "pending") {
+    const items = cart.map(item => `
+      <div>
+        ${item.quantity} × ${escapeHTML(item.name)}
+        (${item.color}, ${item.size})
+      </div>
+    `).join("");
+
+    return `
+      ${items}
+      <hr>
+      <strong>Selecciona tu zona de entrega para calcular el precio.</strong>
+    `;
+  }
 
   const subtotal = getCartSubtotal(currentDelivery.type);
 
@@ -596,6 +653,14 @@ function openOrder() {
 
   hideCart();
 
+  currentDelivery = getDelivery("");
+
+  const zoneInput = $("#deliveryZone");
+
+  if (zoneInput) {
+    zoneInput.value = "";
+  }
+
   modalBackdrop.classList.add("active");
   document.body.classList.add("no-scroll");
 
@@ -610,7 +675,7 @@ function closeOrder() {
 
 
 /* =========================================
-   9. GUARDAR PEDIDO
+   10. GUARDAR PEDIDO
 ========================================= */
 
 async function submitOrder(event) {
@@ -623,6 +688,16 @@ async function submitOrder(event) {
 
   const formData = new FormData(orderForm);
 
+  const zone = String(
+    formData.get("deliveryZone") || ""
+  ).trim();
+
+  if (!zone) {
+    formMessage.textContent =
+      "Selecciona tu zona de entrega antes de continuar.";
+    return;
+  }
+
   const customer = {
     name: String(formData.get("name") || "").trim(),
     phone: String(formData.get("phone") || "").trim(),
@@ -633,7 +708,28 @@ async function submitOrder(event) {
     notes: String(formData.get("notes") || "").trim()
   };
 
-  currentDelivery = getDelivery(customer.city);
+  const city = normalizeText(customer.city);
+
+  if (!customer.city) {
+    formMessage.textContent =
+      "Escribe la ciudad donde recibirás tu pedido.";
+    return;
+  }
+
+  const isLocalCity =
+    city === "moroleon" || city === "uriangato";
+
+  if (
+    (zone === "moroleon" && city !== "moroleon") ||
+    (zone === "uriangato" && city !== "uriangato") ||
+    (zone === "outside" && isLocalCity)
+  ) {
+    formMessage.textContent =
+      "La ciudad que escribiste no coincide con la zona seleccionada. Revisa ambos datos.";
+    return;
+  }
+
+  currentDelivery = getDelivery(zone);
 
   const subtotal = getCartSubtotal(currentDelivery.type);
 
@@ -667,7 +763,7 @@ async function submitOrder(event) {
 
     notes: [
       customer.notes,
-      `Tipo de entrega: ${currentDelivery.label}`,
+      `Zona seleccionada: ${currentDelivery.label}`,
       deliveryCost === null
         ? "Costo de envío pendiente de cotizar."
         : `Costo de entrega: ${money(deliveryCost)}`
@@ -717,6 +813,9 @@ async function submitOrder(event) {
 
     renderCart();
     orderForm.reset();
+
+    currentDelivery = getDelivery("");
+
     updateDeliveryHint();
     updateOrderSummary();
 
@@ -734,7 +833,7 @@ async function submitOrder(event) {
 
 
 /* =========================================
-   10. PANEL DE ADMINISTRACIÓN
+   11. PANEL DE ADMINISTRACIÓN
 ========================================= */
 
 function openAdmin() {
@@ -759,7 +858,7 @@ function showAdminLogin() {
 
 
 /* =========================================
-   11. CARGAR PEDIDOS
+   12. CARGAR PEDIDOS
 ========================================= */
 
 async function loadOrders() {
@@ -877,7 +976,7 @@ async function loadOrders() {
 
 
 /* =========================================
-   12. ACTUALIZAR ESTADO DE PEDIDOS
+   13. ACTUALIZAR ESTADO DE PEDIDOS
 ========================================= */
 
 async function updateOrderStatus(orderId, status) {
@@ -920,7 +1019,7 @@ async function updateOrderStatus(orderId, status) {
 
 
 /* =========================================
-   13. INICIAR SESIÓN ADMINISTRADOR
+   14. INICIAR SESIÓN ADMINISTRADOR
 ========================================= */
 
 async function loginAdmin(event) {
@@ -978,7 +1077,7 @@ async function logoutAdmin() {
 
 
 /* =========================================
-   14. MODO DEMOSTRACIÓN
+   15. MODO DEMOSTRACIÓN
 ========================================= */
 
 function openDemoAdmin() {
@@ -994,7 +1093,7 @@ function openDemoAdmin() {
 
 
 /* =========================================
-   15. EVENTOS DE LA TIENDA
+   16. EVENTOS DE LA TIENDA
 ========================================= */
 
 // Abrir carrito
@@ -1027,8 +1126,8 @@ modalBackdrop.addEventListener("click", event => {
 });
 
 // Actualizar tipo de entrega
-$("#customerCity").addEventListener(
-  "input",
+$("#deliveryZone").addEventListener(
+  "change",
   updateDeliveryHint
 );
 
@@ -1037,7 +1136,7 @@ orderForm.addEventListener("submit", submitOrder);
 
 
 /* =========================================
-   16. EVENTOS DEL ADMINISTRADOR
+   17. EVENTOS DEL ADMINISTRADOR
 ========================================= */
 
 // Abrir administrador mediante #admin
@@ -1094,7 +1193,7 @@ $("#ordersTable").addEventListener("change", event => {
 
 
 /* =========================================
-   17. INICIALIZACIÓN
+   18. INICIALIZACIÓN
 ========================================= */
 
 renderCart();
