@@ -116,10 +116,10 @@ img {
 }
 
 .brand img {
-  width: 260px;
-  max-height: 80px;
+  width: 280px;
+  max-height: 90px;
   object-fit: contain;
-  transform: translateX(-35px);
+  transform: translateX(-40px);
 }
 
 .brand > span:first-child {
