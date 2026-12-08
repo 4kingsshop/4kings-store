@@ -119,6 +119,7 @@ img {
   width: 260px;
   max-height: 80px;
   object-fit: contain;
+  transform: translateX(-35px);
 }
 
 .brand > span:first-child {
