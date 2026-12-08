@@ -116,8 +116,8 @@ img {
 }
 
 .brand img {
-  width: 170px;
-  max-height: 60px;
+  width: 240px;
+  max-height: 75px;
   object-fit: contain;
 }
 
