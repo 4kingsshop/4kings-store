@@ -145,6 +145,34 @@ const products = {
     color: "NEGRA",
     type: "playera",
     image: "F1/Playeranegra-RedBullRacingf1.png"
+  },
+
+  /* =====================================
+     DROP 03 — ECOS
+  ===================================== */
+
+  "ecos-1": {
+    id: "ecos-1",
+    name: "ECOS 01",
+    color: "ECOS",
+    type: "playera",
+    image: "ECOS/Playera 1 ECOS.png"
+  },
+
+  "ecos-2": {
+    id: "ecos-2",
+    name: "ECOS 02",
+    color: "ECOS",
+    type: "playera",
+    image: "ECOS/Playera 2 ECOS.png"
+  },
+
+  "ecos-3": {
+    id: "ecos-3",
+    name: "ECOS 03",
+    color: "ECOS",
+    type: "playera",
+    image: "ECOS/Playera 3 ECOS.png"
   }
 };
 
