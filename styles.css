@@ -231,15 +231,6 @@ img {
   font-style: normal;
 }
 
-.section-note {
-  color: var(--muted);
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1.8;
-  letter-spacing: 2px;
-  text-align: right;
-}
-
 /* =========================================
    BUTTONS
 ========================================= */
@@ -622,6 +613,7 @@ img {
 
 /* =========================================
    THE PADDOCK
+   REUTILIZADO TAMBIÉN POR ECOS
 ========================================= */
 
 .paddock-section {
@@ -1356,8 +1348,7 @@ footer > span {
   .brand img {
     width: 140px;
     max-height: 60px;
-  object-fit: contain;
-}
+    object-fit: contain;
   }
 
   .site-header nav {
