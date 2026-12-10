@@ -812,7 +812,7 @@ async function submitOrder(event) {
   try {
     if (supabaseClient && !demoMode) {
       const { error } = await supabaseClient
-        .from("orders")
+        .from("pedidos")
         .insert([order]);
 
       if (error) throw error;
@@ -923,7 +923,7 @@ async function loadOrders() {
 
     } else if (supabaseClient) {
       const { data, error } = await supabaseClient
-        .from("orders")
+        .from("pedidos")
         .select("*")
         .order("created_at", { ascending: false });
 
@@ -1041,7 +1041,7 @@ async function updateOrderStatus(orderId, status) {
 
     } else if (supabaseClient) {
       const { error } = await supabaseClient
-        .from("orders")
+        .from("pedidos")
         .update({ status })
         .eq("id", orderId);
 
