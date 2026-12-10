@@ -811,6 +811,12 @@ async function submitOrder(event) {
 
   try {
     if (supabaseClient && !demoMode) {
+       const { data: sessionData } = await supabaseClient.auth.getSession();
+
+console.log(
+  "Sesión activa:",
+  sessionData.session ? "authenticated" : "anon"
+);
       const { error } = await supabaseClient
         .from("pedidos")
         .insert([order]);
