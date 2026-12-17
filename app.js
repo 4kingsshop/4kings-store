@@ -147,9 +147,7 @@ const products = {
     image: "F1/Playeranegra-RedBullRacingf1.png"
   },
 
-  /* =====================================
-     DROP 03 — ECOS
-  ===================================== */
+  /* DROP 03 — ECOS */
 
   "ecos-1": {
     id: "ecos-1",
@@ -703,7 +701,7 @@ function closeOrder() {
 
 
 /* =========================================
-   10. GUARDAR PEDIDO
+   10. GUARDAR PEDIDO EN SUPABASE
 ========================================= */
 
 async function submitOrder(event) {
@@ -737,6 +735,12 @@ async function submitOrder(event) {
   };
 
   const city = normalizeText(customer.city);
+
+  if (!customer.name || !customer.phone) {
+    formMessage.textContent =
+      "Completa tu nombre y teléfono.";
+    return;
+  }
 
   if (!customer.city) {
     formMessage.textContent =
@@ -781,24 +785,54 @@ async function submitOrder(event) {
     )
   }));
 
+  const productNames = cart
+    .map(item => item.name)
+    .join(", ");
+
+  const sizes = cart
+    .map(item => item.size)
+    .join(", ");
+
+  const totalQuantity = cart.reduce(
+    (sum, item) => sum + item.quantity,
+    0
+  );
+
+  const finalNotes = [
+    customer.notes,
+    `Zona seleccionada: ${currentDelivery.label}`,
+    deliveryCost === null
+      ? "Costo de envío pendiente de cotizar."
+      : `Costo de entrega: ${money(deliveryCost)}`
+  ].filter(Boolean).join(" | ");
+
+  /*
+    IMPORTANTE:
+    Todos los nombres de este objeto existen
+    en la tabla public.pedidos.
+  */
+
   const order = {
+    // Columnas en español
+    nombre: customer.name,
+    telefono: customer.phone,
+    producto: productNames,
+    talla: sizes,
+    cantidad: totalQuantity,
+    precio: total,
+    direccion: customer.address,
+    estado: "Pendiente",
+
+    // Columnas en inglés
     customer_name: customer.name,
     phone: customer.phone,
     email: customer.email || null,
     city: customer.city,
     state: customer.state,
     address: customer.address,
-
-    notes: [
-      customer.notes,
-      `Zona seleccionada: ${currentDelivery.label}`,
-      deliveryCost === null
-        ? "Costo de envío pendiente de cotizar."
-        : `Costo de entrega: ${money(deliveryCost)}`
-    ].filter(Boolean).join(" | "),
-
+    notes: finalNotes,
     items: orderItems,
-    total,
+    total: total,
     status: "Pendiente"
   };
 
@@ -811,19 +845,24 @@ async function submitOrder(event) {
 
   try {
     if (supabaseClient && !demoMode) {
-       const { data: sessionData } = await supabaseClient.auth.getSession();
 
-console.log(
-  "Sesión activa:",
-  sessionData.session ? "authenticated" : "anon"
-);
       const { error } = await supabaseClient
         .from("pedidos")
         .insert([order]);
 
-      if (error) throw error;
+      if (error) {
+        console.error("Error detallado de Supabase:", {
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+          code: error.code
+        });
+
+        throw error;
+      }
 
     } else {
+
       const localOrders = JSON.parse(
         localStorage.getItem("4kings_orders") || "[]"
       );
@@ -831,7 +870,7 @@ console.log(
       localOrders.push({
         ...order,
         id: Date.now(),
-        created_at: new Date().toISOString()
+        fecha: new Date().toISOString()
       });
 
       localStorage.setItem(
@@ -923,15 +962,17 @@ async function loadOrders() {
     let orders = [];
 
     if (demoMode) {
+
       orders = JSON.parse(
         localStorage.getItem("4kings_orders") || "[]"
       );
 
     } else if (supabaseClient) {
+
       const { data, error } = await supabaseClient
         .from("pedidos")
         .select("*")
-        .order("created_at", { ascending: false });
+        .order("fecha", { ascending: false });
 
       if (error) throw error;
 
@@ -956,15 +997,37 @@ async function loadOrders() {
     }
 
     table.innerHTML = orders.map(order => {
-      const date = order.created_at
-        ? new Date(order.created_at).toLocaleDateString("es-MX")
+
+      const orderDate = order.fecha || order.created_at;
+
+      const date = orderDate
+        ? new Date(orderDate).toLocaleDateString("es-MX")
         : "Sin fecha";
 
-      const productsText = Array.isArray(order.items)
-        ? order.items.map(item =>
+      const customerName =
+        order.customer_name || order.nombre || "Sin nombre";
+
+      const customerPhone =
+        order.phone || order.telefono || "";
+
+      const customerCity =
+        order.city || "";
+
+      const customerState =
+        order.state || "";
+
+      const orderStatus =
+        order.status || order.estado || "Pendiente";
+
+      const orderItems = Array.isArray(order.items)
+        ? order.items
+        : [];
+
+      const productsText = orderItems.length
+        ? orderItems.map(item =>
             `${item.quantity} × ${escapeHTML(item.product)} (${escapeHTML(item.size)})`
           ).join("<br>")
-        : "Sin información";
+        : `${escapeHTML(order.cantidad || "")} × ${escapeHTML(order.producto || "Sin información")}`;
 
       return `
         <tr>
@@ -975,15 +1038,15 @@ async function loadOrders() {
           </td>
 
           <td>
-            <strong>${escapeHTML(order.customer_name)}</strong><br>
-            ${escapeHTML(order.phone)}<br>
-            ${escapeHTML(order.city)},
-            ${escapeHTML(order.state)}
+            <strong>${escapeHTML(customerName)}</strong><br>
+            ${escapeHTML(customerPhone)}<br>
+            ${escapeHTML(customerCity)},
+            ${escapeHTML(customerState)}
           </td>
 
           <td>${productsText}</td>
 
-          <td>${money(Number(order.total || 0))}</td>
+          <td>${money(Number(order.total || order.precio || 0))}</td>
 
           <td>
             <select data-order-status="${escapeHTML(order.id)}">
@@ -997,7 +1060,7 @@ async function loadOrders() {
               ].map(status => `
                 <option
                   value="${status}"
-                  ${order.status === status ? "selected" : ""}
+                  ${orderStatus === status ? "selected" : ""}
                 >
                   ${status}
                 </option>
@@ -1010,7 +1073,7 @@ async function loadOrders() {
     }).join("");
 
   } catch (error) {
-    console.error(error);
+    console.error("Error al cargar pedidos:", error);
 
     table.innerHTML = `
       <tr>
@@ -1030,13 +1093,18 @@ async function loadOrders() {
 async function updateOrderStatus(orderId, status) {
   try {
     if (demoMode) {
+
       const orders = JSON.parse(
         localStorage.getItem("4kings_orders") || "[]"
       );
 
       const updated = orders.map(order =>
         String(order.id) === String(orderId)
-          ? { ...order, status }
+          ? {
+              ...order,
+              status,
+              estado: status
+            }
           : order
       );
 
@@ -1046,9 +1114,13 @@ async function updateOrderStatus(orderId, status) {
       );
 
     } else if (supabaseClient) {
+
       const { error } = await supabaseClient
         .from("pedidos")
-        .update({ status })
+        .update({
+          status: status,
+          estado: status
+        })
         .eq("id", orderId);
 
       if (error) throw error;
@@ -1060,7 +1132,7 @@ async function updateOrderStatus(orderId, status) {
     await loadOrders();
 
   } catch (error) {
-    console.error(error);
+    console.error("Error al actualizar estado:", error);
     alert("No se pudo actualizar el estado del pedido.");
   }
 }
