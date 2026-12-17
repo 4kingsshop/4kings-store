@@ -806,14 +806,7 @@ async function submitOrder(event) {
       : `Costo de entrega: ${money(deliveryCost)}`
   ].filter(Boolean).join(" | ");
 
-  /*
-    IMPORTANTE:
-    Todos los nombres de este objeto existen
-    en la tabla public.pedidos.
-  */
-
   const order = {
-    // Columnas en español
     nombre: customer.name,
     telefono: customer.phone,
     producto: productNames,
@@ -823,7 +816,6 @@ async function submitOrder(event) {
     direccion: customer.address,
     estado: "Pendiente",
 
-    // Columnas en inglés
     customer_name: customer.name,
     phone: customer.phone,
     email: customer.email || null,
@@ -945,7 +937,7 @@ function showAdminLogin() {
 
 
 /* =========================================
-   12. CARGAR PEDIDOS
+   12. CARGAR PEDIDOS DE AMBAS TABLAS
 ========================================= */
 
 async function loadOrders() {
@@ -965,22 +957,75 @@ async function loadOrders() {
 
       orders = JSON.parse(
         localStorage.getItem("4kings_orders") || "[]"
-      );
+      ).map(order => ({
+        ...order,
+        sourceTable: "local",
+        orderDate: order.fecha || order.created_at
+      }));
 
     } else if (supabaseClient) {
 
-      const { data, error } = await supabaseClient
-        .from("pedidos")
-        .select("*")
-        .order("fecha", { ascending: false });
+      // Consultar ambas tablas al mismo tiempo
+      const [
+        pedidosResult,
+        ordersResult
+      ] = await Promise.all([
+        supabaseClient
+          .from("pedidos")
+          .select("*"),
 
-      if (error) throw error;
+        supabaseClient
+          .from("orders")
+          .select("*")
+      ]);
 
-      orders = data || [];
+      if (pedidosResult.error) {
+        throw new Error(
+          "Error al consultar pedidos: " +
+          pedidosResult.error.message
+        );
+      }
+
+      if (ordersResult.error) {
+        throw new Error(
+          "Error al consultar orders: " +
+          ordersResult.error.message
+        );
+      }
+
+      // Pedidos nuevos
+      const nuevos = (pedidosResult.data || []).map(order => ({
+        ...order,
+        sourceTable: "pedidos",
+        orderDate: order.fecha
+      }));
+
+      // Pedidos anteriores
+      const anteriores = (ordersResult.data || []).map(order => ({
+        ...order,
+        sourceTable: "orders",
+        orderDate: order.created_at
+      }));
+
+      // Unir ambas listas
+      orders = [...nuevos, ...anteriores];
 
     } else {
       throw new Error("Supabase no está configurado.");
     }
+
+    // Ordenar del más reciente al más antiguo
+    orders.sort((a, b) => {
+      const dateA = new Date(
+        a.orderDate || a.fecha || a.created_at || 0
+      ).getTime();
+
+      const dateB = new Date(
+        b.orderDate || b.fecha || b.created_at || 0
+      ).getTime();
+
+      return dateB - dateA;
+    });
 
     currentOrders = orders;
 
@@ -998,17 +1043,24 @@ async function loadOrders() {
 
     table.innerHTML = orders.map(order => {
 
-      const orderDate = order.fecha || order.created_at;
+      const orderDate =
+        order.orderDate ||
+        order.fecha ||
+        order.created_at;
 
       const date = orderDate
         ? new Date(orderDate).toLocaleDateString("es-MX")
         : "Sin fecha";
 
       const customerName =
-        order.customer_name || order.nombre || "Sin nombre";
+        order.customer_name ||
+        order.nombre ||
+        "Sin nombre";
 
       const customerPhone =
-        order.phone || order.telefono || "";
+        order.phone ||
+        order.telefono ||
+        "";
 
       const customerCity =
         order.city || "";
@@ -1017,7 +1069,9 @@ async function loadOrders() {
         order.state || "";
 
       const orderStatus =
-        order.status || order.estado || "Pendiente";
+        order.status ||
+        order.estado ||
+        "Pendiente";
 
       const orderItems = Array.isArray(order.items)
         ? order.items
@@ -1046,12 +1100,18 @@ async function loadOrders() {
 
           <td>${productsText}</td>
 
-          <td>${money(Number(order.total || order.precio || 0))}</td>
+          <td>
+            ${money(Number(order.total || order.precio || 0))}
+          </td>
 
           <td>
-            <select data-order-status="${escapeHTML(order.id)}">
+            <select
+              data-order-status="${escapeHTML(order.id)}"
+              data-order-table="${escapeHTML(order.sourceTable)}"
+            >
               ${[
                 "Pendiente",
+                "Nuevo",
                 "Confirmado",
                 "En preparación",
                 "Enviado",
@@ -1090,7 +1150,7 @@ async function loadOrders() {
    13. ACTUALIZAR ESTADO DE PEDIDOS
 ========================================= */
 
-async function updateOrderStatus(orderId, status) {
+async function updateOrderStatus(orderId, status, tableName) {
   try {
     if (demoMode) {
 
@@ -1115,12 +1175,20 @@ async function updateOrderStatus(orderId, status) {
 
     } else if (supabaseClient) {
 
+      const targetTable =
+        tableName === "orders" ? "orders" : "pedidos";
+
+      const updateData =
+        targetTable === "orders"
+          ? { status: status }
+          : {
+              status: status,
+              estado: status
+            };
+
       const { error } = await supabaseClient
-        .from("pedidos")
-        .update({
-          status: status,
-          estado: status
-        })
+        .from(targetTable)
+        .update(updateData)
         .eq("id", orderId);
 
       if (error) throw error;
@@ -1173,7 +1241,8 @@ async function loginAdmin(event) {
 
     showAdminDashboard();
 
-    $("#connectionLabel").textContent = "SUPABASE CONECTADO";
+    $("#connectionLabel").textContent =
+      "SUPABASE CONECTADO";
 
     await loadOrders();
 
@@ -1315,7 +1384,8 @@ $("#ordersTable").addEventListener("change", event => {
 
   updateOrderStatus(
     select.dataset.orderStatus,
-    select.value
+    select.value,
+    select.dataset.orderTable
   );
 });
 
