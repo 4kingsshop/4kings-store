@@ -966,18 +966,21 @@ async function loadOrders() {
     } else if (supabaseClient) {
 
       // Consultar ambas tablas al mismo tiempo
-      const [
-        pedidosResult,
-        ordersResult
-      ] = await Promise.all([
-        supabaseClient
-          .from("pedidos")
-          .select("*"),
+     const [
+  pedidosResult,
+  ordersResult
+] = await Promise.all([
+  supabaseClient
+    .from("pedidos")
+    .select("*"),
 
-        supabaseClient
-          .from("orders")
-          .select("*")
-      ]);
+  supabaseClient
+    .from("orders")
+    .select("*")
+]);
+
+console.log("RESULTADO TABLA PEDIDOS:", pedidosResult);
+console.log("RESULTADO TABLA ORDERS:", ordersResult);
 
       if (pedidosResult.error) {
         throw new Error(
